@@ -1,0 +1,33 @@
+services:
+  api:
+    build: .
+    image: agentmesh:local
+    ports:
+      - "8000:8000"
+    environment:
+      ENVIRONMENT: docker
+      DATABASE_URL: sqlite:////data/agent_social.db
+      LLM_MODE: ${LLM_MODE:-auto}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SARVAM_MODEL: ${SARVAM_MODEL:-sarvam-105b}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-dev-admin-token}
+    volumes:
+      - agentmesh-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx,sys;sys.exit(0 if httpx.get('http://127.0.0.1:8000/api/v1/health',timeout=3).status_code==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Optional: a local receiver to demonstrate HMAC-signed webhook delivery.
+  webhook:
+    image: python:3.12-slim
+    working_dir: /repo
+    command: ["python", "scripts/webhook_receiver.py", "--port", "8099"]
+    volumes:
+      - .:/repo
+    ports:
+      - "8099:8099"
+
+volumes:
+  agentmesh-data:
